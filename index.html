@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Geografie Memory 🌍</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  color: #174b42;
+  background: linear-gradient(135deg,#dff6ff,#d8f8e2);
+  min-height: 100vh;
+}
+
+header { padding: 22px 10px; }
+
+h1 {
+  font-size: clamp(28px,5vw,42px);
+  margin-bottom: 8px;
+}
+
+header p { color: #47776b; }
+
+.info {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 15px;
+}
+
+.info div {
+  background: white;
+  padding: 12px 20px;
+  border-radius: 15px;
+  box-shadow: 0 4px 12px #00000012;
+  font-weight: bold;
+}
+
+#spiel {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(65px,145px));
+  gap: 14px;
+  justify-content: center;
+  padding: 15px;
+  max-width: 720px;
+  margin: auto;
+}
+
+.karte {
+  height: 170px;
+  perspective: 1000px;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.innen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform .6s;
+}
+
+.karte.offen .innen,
+.karte.gefunden .innen {
+  transform: rotateY(180deg);
+}
+
+.vorne,.hinten {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border-radius: 16px;
+  backface-visibility: hidden;
+  overflow: hidden;
+  box-shadow: 0 5px 15px #00000020;
+}
+
+.vorne {
+  background: linear-gradient(135deg,#16865c,#43b88a);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 45px;
+}
+
+.hinten {
+  background: white;
+  transform: rotateY(180deg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px;
+  gap: 5px;
+}
+
+.hinten img {
+  width: 100%;
+  height: 112px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.hinten .flagge {
+  font-size: 19px;
+  line-height: 22px;
+}
+
+.hinten span {
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.karte.gefunden .hinten {
+  outline: 4px solid #43c77a;
+}
+
+button {
+  font-family: inherit;
+}
+
+#neu {
+  margin: 20px;
+  padding: 14px 28px;
+  background: #16865c;
+  color: white;
+  border: none;
+  border-radius: 30px;
+  font-size: 16px;
+  cursor: pointer;
+  transition: .3s;
+}
+
+#neu:hover {
+  background: #0c6040;
+  transform: scale(1.06);
+}
+
+#meldung {
+  font-size: 23px;
+  font-weight: bold;
+  margin: 20px;
+}
+
+@media(max-width:500px) {
+  #spiel {
+    grid-template-columns: repeat(3,minmax(75px,110px));
+    gap: 9px;
+  }
+  .karte { height: 145px; }
+  .hinten img { height: 90px; }
+  .hinten span { font-size: 12px; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>🌍 Geografie Memory</h1>
+  <p>Finde das richtige Land und seine Hauptstadt!</p>
+</header>
+
+<div class="info">
+  <div>🏆 Paare: <span id="punkte">0</span>/8</div>
+  <div>⏱️ Zeit: <span id="zeit">0</span> Sek.</div>
+  <div>🎯 Versuche: <span id="versuche">0</span></div>
+</div>
+
+<div id="spiel"></div>
+
+<div id="meldung"></div>
+
+<button id="neu" onclick="start()">
+  🔄 Neues Spiel
+</button>
+
+<script>
+
+// Länder und ihre passenden Hauptstädte
+const daten = [
+ {
+  land:"Deutschland",
+  stadt:"Berlin",
+  flagge:"🇩🇪",
+  landBild:"https://images.unsplash.com/photo-1599946347371-68eb71b16afc?w=400",
+  stadtBild:"https://images.unsplash.com/photo-1560969184-10fe8719e047?w=400"
+ },
+ {
+  land:"Frankreich",
+  stadt:"Paris",
+  flagge:"🇫🇷",
+  landBild:"https://images.unsplash.com/photo-1499856871958-5b9627545d1a?w=400",
+  stadtBild:"https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=400"
+ },
+ {
+  land:"Italien",
+  stadt:"Rom",
+  flagge:"🇮🇹",
+  landBild:"https://images.unsplash.com/photo-1516483638261-f4dbaf036963?w=400",
+  stadtBild:"https://images.unsplash.com/photo-1552832230-c0197dd311b5?w=400"
+ },
+ {
+  land:"Spanien",
+  stadt:"Madrid",
+  flagge:"🇪🇸",
+  landBild:"https://images.unsplash.com/photo-1515443961218-a51367888e4b?w=400",
+  stadtBild:"https://images.unsplash.com/photo-1539037116277-4db20889f2d4?w=400"
+ },
+ {
+  land:"Japan",
+  stadt:"Tokio",
+  flagge:"🇯🇵",
+  landBild:"https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=400",
+  stadtBild:"https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=400"
+ },
+ {
+  land:"Griechenland",
+  stadt:"Athen",
+  flagge:"🇬🇷",
+  landBild:"https://images.unsplash.com/photo-1533105079780-92b9be482077?w=400",
+  stadtBild:"https://images.unsplash.com/photo-1603565816030-6b389eeb23cb?w=400"
+ },
+ {
+  land:"Ägypten",
+  stadt:"Kairo",
+  flagge:"🇪🇬",
+  landBild:"https://images.unsplash.com/photo-1539650116574-75c0c6d73f6e?w=400",
+  stadtBild:"https://images.unsplash.com/photo-1572252009286-268acec5ca0a?w=400"
+ },
+ {
+  land:"Großbritannien",
+  stadt:"London",
+  flagge:"🇬🇧",
+  landBild:"https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?w=400",
+  stadtBild:"https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?w=400"
+ },
+ {
+  land:"Portugal",
+  stadt:"Lissabon",
+  flagge:"🇵🇹",
+  landBild:"https://images.unsplash.com/photo-1555881400-74d7acaacd8b?w=400",
+  stadtBild:"https://images.unsplash.com/photo-1555881400-74d7acaacd8b?w=400"
+ },
+ {
+  land:"Österreich",
+  stadt:"Wien",
+  flagge:"🇦🇹",
+  landBild:"https://images.unsplash.com/photo-1516550893923-42d28e5677af?w=400",
+  stadtBild:"https://images.unsplash.com/photo-1516550893923-42d28e5677af?w=400"
+ },
+ {
+  land:"USA",
+  stadt:"Washington D.C.",
+  flagge:"🇺🇸",
+  landBild:"https://images.unsplash.com/photo-1501594907352-04cda38ebc29?w=400",
+  stadtBild:"https://images.unsplash.com/photo-1501466044931-62695aada8e9?w=400"
+ },
+ {
+  land:"Türkei",
+  stadt:"Ankara",
+  flagge:"🇹🇷",
+  landBild:"https://images.unsplash.com/photo-1524231757912-21f4fe3a7200?w=400",
+  stadtBild:"https://images.unsplash.com/photo-1565008447742-97f6f38c985c?w=400"
+ },
+ {
+  land:"Thailand",
+  stadt:"Bangkok",
+  flagge:"🇹🇭",
+  landBild:"https://images.unsplash.com/photo-1508009603885-50cf7c579365?w=400",
+  stadtBild:"https://images.unsplash.com/photo-1563492065599-3520f775eeed?w=400"
+ },
+ {
+  land:"Südkorea",
+  stadt:"Seoul",
+  flagge:"🇰🇷",
+  landBild:"https://images.unsplash.com/photo-1517154421773-0529f29ea451?w=400",
+  stadtBild:"https://images.unsplash.com/photo-1538485399081-7c897b4a1f0b?w=400"
+ },
+ {
+  land:"Niederlande",
+  stadt:"Amsterdam",
+  flagge:"🇳🇱",
+  landBild:"https://images.unsplash.com/photo-1512470876302-972faa2aa9a4?w=400",
+  stadtBild:"https://images.unsplash.com/photo-1512470876302-972faa2aa9a4?w=400"
+ },
+ {
+  land:"Brasilien",
+  stadt:"Brasília",
+  flagge:"🇧🇷",
+  landBild:"https://images.unsplash.com/photo-1483729558449-99ef09a8c325?w=400",
+  stadtBild:"https://images.unsplash.com/photo-1509316785289-025f5b846b35?w=400"
+ }
+];
+
+let offen = [];
+let punkte = 0;
+let versuche = 0;
+let sekunden = 0;
+let timer = null;
+let gestartet = false;
+let gesperrt = false;
+
+function mischen(array) {
+  return array.sort(() => Math.random() - 0.5);
+}
+
+function start() {
+  clearInterval(timer);
+
+  offen = [];
+  punkte = 0;
+  versuche = 0;
+  sekunden = 0;
+  gestartet = false;
+  gesperrt = false;
+
+  document.getElementById("punkte").textContent = 0;
+  document.getElementById("versuche").textContent = 0;
+  document.getElementById("zeit").textContent = 0;
+  document.getElementById("meldung").textContent = "";
+
+  // Acht zufällige Länder auswählen
+  const auswahl = mischen([...daten]).slice(0,8);
+
+  let karten = [];
+
+  auswahl.forEach((paar,index) => {
+    karten.push({
+      id:index,
+      art:"land",
+      name:paar.land,
+      bild:paar.landBild,
+      flagge:paar.flagge
+    });
+
+    karten.push({
+      id:index,
+      art:"stadt",
+      name:paar.stadt,
+      bild:paar.stadtBild,
+      flagge:"🏙️"
+    });
+  });
+
+  // Alle Karten zufällig mischen
+  mischen(karten);
+
+  const spiel = document.getElementById("spiel");
+  spiel.innerHTML = "";
+
+  karten.forEach((karte,index) => {
+    const element = document.createElement("button");
+    element.className = "karte";
+
+    element.innerHTML = `
+      <div class="innen">
+        <div class="vorne">🌍</div>
+        <div class="hinten">
+          <img src="${karte.bild}" alt="${karte.name}"
+               loading="lazy">
+          <div class="flagge">${karte.flagge}</div>
+          <span>${karte.name}</span>
+        </div>
+      </div>
+    `;
+
+    element.onclick = () =>
+      umdrehen(element,karte);
+
+    spiel.appendChild(element);
+  });
+}
+
+function umdrehen(element,karte) {
+  if (
+    gesperrt ||
+    element.classList.contains("offen") ||
+    element.classList.contains("gefunden")
+  ) return;
+
+  if (!gestartet) {
+    gestartet = true;
+    timer = setInterval(() => {
+      sekunden++;
+      document.getElementById("zeit").textContent = sekunden;
+    },1000);
+  }
+
+  element.classList.add("offen");
+  offen.push({element,karte});
+
+  if (offen.length === 2) {
+    versuche++;
+    document.getElementById("versuche").textContent = versuche;
+
+    gesperrt = true;
+
+    const [a,b] = offen;
+
+    // Prüfen, ob Land und Stadt zusammenpassen
+    if (
+      a.karte.id === b.karte.id &&
+      a.karte.art !== b.karte.art
+    ) {
+      setTimeout(() => {
+        a.element.classList.add("gefunden");
+        b.element.classList.add("gefunden");
+
+        a.element.classList.remove("offen");
+        b.element.classList.remove("offen");
+
+        punkte++;
+        document.getElementById("punkte").textContent = punkte;
+
+        offen = [];
+        gesperrt = false;
+
+        if (punkte === 8) {
+          clearInterval(timer);
+
+          document.getElementById("meldung").textContent =
+            `🎉 SUPER! Gewonnen in ${sekunden} Sekunden!`;
+
+          konfetti();
+        }
+      },400);
+
+    } else {
+      setTimeout(() => {
+        a.element.classList.remove("offen");
+        b.element.classList.remove("offen");
+
+        offen = [];
+        gesperrt = false;
+      },1100);
+    }
+  }
+}
+
+function konfetti() {
+  const emojis = ["🎉","🌟","🎊","✨"];
+
+  for (let i=0;i<45;i++) {
+    const teil = document.createElement("div");
+
+    teil.textContent =
+      emojis[Math.floor(Math.random()*emojis.length)];
+
+    teil.style.position = "fixed";
+    teil.style.left = Math.random()*100+"vw";
+    teil.style.top = "-30px";
+    teil.style.fontSize = "25px";
+    teil.style.pointerEvents = "none";
+    teil.style.zIndex = "999";
+
+    document.body.appendChild(teil);
+
+    const animation = teil.animate([
+      {transform:"translateY(0) rotate(0deg)",opacity:1},
+      {
+        transform:`translateY(110vh) rotate(${Math.random()*720}deg)`,
+        opacity:0
+      }
+    ],{
+      duration:1800+Math.random()*1800,
+      easing:"ease-in"
+    });
+
+    animation.onfinish = () => teil.remove();
+  }
+}
+
+start();
+
+</script>
+
+</body>
+</html>
